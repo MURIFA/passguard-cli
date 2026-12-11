@@ -4,11 +4,8 @@ import secrets
 import string
 
 
-def calculate_entropy(password: str) -> tuple[float, str]:
-    """Menghitung entropi password (dalam bits) dan kategori kekuatannya."""
-    if not password:
-        return 0.0, "Empty"
-
+def get_pool_size(password: str) -> int:
+    """Menghitung ukuran character pool berdasarkan jenis karakter dalam password."""
     pool_size = 0
     if any(c.islower() for c in password):
         pool_size += 26
@@ -18,7 +15,15 @@ def calculate_entropy(password: str) -> tuple[float, str]:
         pool_size += 10
     if any(not c.isalnum() for c in password):
         pool_size += 32
+    return pool_size
 
+
+def calculate_entropy(password: str) -> tuple[float, str]:
+    """Menghitung entropi password (dalam bits) dan kategori kekuatannya."""
+    if not password:
+        return 0.0, "Empty"
+
+    pool_size = get_pool_size(password)
     entropy = round(len(password) * math.log2(pool_size), 2)
 
     if entropy < 36:
@@ -31,6 +36,38 @@ def calculate_entropy(password: str) -> tuple[float, str]:
         rating = "Strong"
 
     return entropy, rating
+
+
+def estimate_crack_time(entropy: float) -> str:
+    """Memperkirakan waktu brute-force pada kecepatan 10^10 tebakan/detik."""
+    if entropy <= 0:
+        return "Instant (< 1 second)"
+    if entropy > 500:
+        return "Billion+ years"
+
+    seconds = (2**entropy) / 1e10
+    minute = 60
+    hour = 3600
+    day = 86400
+    year = 31536000
+
+    if seconds < 1:
+        return "Instant (< 1 second)"
+    if seconds < minute:
+        return f"{seconds:.1f} seconds"
+    if seconds < hour:
+        return f"{seconds / minute:.1f} minutes"
+    if seconds < day:
+        return f"{seconds / hour:.1f} hours"
+    if seconds < year:
+        return f"{seconds / day:.1f} days"
+    if seconds < year * 1_000:
+        return f"{seconds / year:.1f} years"
+    if seconds < year * 1_000_000:
+        return f"{seconds / (year * 1_000):.1f} thousand years"
+    if seconds < year * 1_000_000_000:
+        return f"{seconds / (year * 1_000_000):.1f} million years"
+    return f"{seconds / (year * 1_000_000_000):.1f} billion+ years"
 
 
 def generate_password(length: int = 16) -> str:
@@ -59,9 +96,11 @@ def main() -> None:
 
     if args.command == "check":
         entropy, rating = calculate_entropy(args.password)
-        print(f"Length  : {len(args.password)} chars")
-        print(f"Entropy : {entropy} bits")
-        print(f"Rating  : {rating}")
+        crack_time = estimate_crack_time(entropy)
+        print(f"Length     : {len(args.password)} chars")
+        print(f"Entropy    : {entropy} bits")
+        print(f"Rating     : {rating}")
+        print(f"Crack Time : {crack_time}")
     elif args.command == "generate":
         pwd = generate_password(args.length)
         entropy, rating = calculate_entropy(pwd)
