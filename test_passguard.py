@@ -1,5 +1,5 @@
 import unittest
-from passguard import calculate_entropy, generate_password
+from passguard import calculate_entropy, estimate_crack_time, generate_password
 
 
 class TestPassGuard(unittest.TestCase):
@@ -13,9 +13,20 @@ class TestPassGuard(unittest.TestCase):
         self.assertGreaterEqual(entropy, 80)
         self.assertEqual(rating, "Strong")
 
+    def test_estimate_crack_time_instant(self):
+        self.assertEqual(estimate_crack_time(20.0), "Instant (< 1 second)")
+
+    def test_estimate_crack_time_extreme_entropy(self):
+        self.assertEqual(estimate_crack_time(1200.0), "Billion+ years")
+
     def test_generate_password_length(self):
         pwd = generate_password(20)
         self.assertEqual(len(pwd), 20)
+
+    def test_generate_password_no_symbols(self):
+        pwd = generate_password(24, use_symbols=False)
+        self.assertEqual(len(pwd), 24)
+        self.assertTrue(pwd.isalnum())
 
     def test_generate_password_min_length_error(self):
         with self.assertRaises(ValueError):
