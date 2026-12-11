@@ -69,12 +69,13 @@ def estimate_crack_time(entropy: float) -> str:
         return f"{seconds / (year * 1_000_000):.1f} million years"
     return f"{seconds / (year * 1_000_000_000):.1f} billion+ years"
 
-
-def generate_password(length: int = 16) -> str:
+def generate_password(length: int = 16, use_symbols: bool = True) -> str:
     """Membuat password acak aman menggunakan modul secrets."""
     if length < 8:
         raise ValueError("Panjang password minimal 8 karakter.")
-    alphabet = string.ascii_letters + string.digits + "!@#$%^&*()-_=+"
+    alphabet = string.ascii_letters + string.digits
+    if use_symbols:
+        alphabet += "!@#$%^&*()-_=+"
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
@@ -91,6 +92,11 @@ def main() -> None:
     gen_parser.add_argument(
         "-l", "--length", type=int, default=16, help="Panjang password (default: 16)"
     )
+    gen_parser.add_argument(
+        "--no-symbols",
+        action="store_true",
+        help="Buat password alfanumerik tanpa karakter simbol",
+    )
 
     args = parser.parse_args()
 
@@ -102,7 +108,7 @@ def main() -> None:
         print(f"Rating     : {rating}")
         print(f"Crack Time : {crack_time}")
     elif args.command == "generate":
-        pwd = generate_password(args.length)
+        pwd = generate_password(args.length, use_symbols=not args.no_symbols)
         entropy, rating = calculate_entropy(pwd)
         print(f"Generated : {pwd}")
         print(f"Strength  : {rating} ({entropy} bits)")
