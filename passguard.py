@@ -3,6 +3,37 @@ import math
 import secrets
 import string
 
+COMMON_PASSWORDS = frozenset(
+    {
+        "123456",
+        "12345678",
+        "123456789",
+        "1234567890",
+        "password",
+        "password1",
+        "password123",
+        "qwerty",
+        "qwerty123",
+        "admin",
+        "admin123",
+        "letmein",
+        "welcome",
+        "iloveyou",
+        "abc123",
+        "monkey",
+        "dragon",
+        "master",
+        "111111",
+        "000000",
+    }
+)
+
+
+def is_common_password(password: str) -> bool:
+    """Memeriksa apakah password termasuk dalam daftar password umum yang mudah ditebak."""
+    cleaned = password.strip().lower()
+    return bool(cleaned) and cleaned in COMMON_PASSWORDS
+
 
 def get_pool_size(password: str) -> int:
     """Menghitung ukuran character pool berdasarkan jenis karakter dalam password."""
@@ -69,6 +100,7 @@ def estimate_crack_time(entropy: float) -> str:
         return f"{seconds / (year * 1_000_000):.1f} million years"
     return f"{seconds / (year * 1_000_000_000):.1f} billion+ years"
 
+
 def generate_password(length: int = 16, use_symbols: bool = True) -> str:
     """Membuat password acak aman menggunakan modul secrets."""
     if length < 8:
@@ -107,6 +139,8 @@ def main() -> None:
         print(f"Entropy    : {entropy} bits")
         print(f"Rating     : {rating}")
         print(f"Crack Time : {crack_time}")
+        if is_common_password(args.password):
+            print("Warning    : Commonly leaked password! Avoid using this.")
     elif args.command == "generate":
         pwd = generate_password(args.length, use_symbols=not args.no_symbols)
         entropy, rating = calculate_entropy(pwd)
