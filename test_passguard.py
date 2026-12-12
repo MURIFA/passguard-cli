@@ -1,5 +1,11 @@
 import unittest
-from passguard import calculate_entropy, estimate_crack_time, generate_password
+from passguard import (
+    calculate_entropy,
+    estimate_crack_time,
+    generate_password,
+    generate_passwords,
+    is_common_password,
+)
 
 
 class TestPassGuard(unittest.TestCase):
@@ -12,6 +18,10 @@ class TestPassGuard(unittest.TestCase):
         entropy, rating = calculate_entropy("Tr0ub4dor&3#xYz9")
         self.assertGreaterEqual(entropy, 80)
         self.assertEqual(rating, "Strong")
+
+    def test_common_password_detection(self):
+        self.assertTrue(is_common_password("Password123"))
+        self.assertFalse(is_common_password("Tr0ub4dor&3#xYz9"))
 
     def test_estimate_crack_time_instant(self):
         self.assertEqual(estimate_crack_time(20.0), "Instant (< 1 second)")
@@ -31,6 +41,15 @@ class TestPassGuard(unittest.TestCase):
     def test_generate_password_min_length_error(self):
         with self.assertRaises(ValueError):
             generate_password(4)
+
+    def test_generate_multiple_passwords(self):
+        pwds = generate_passwords(count=3, length=12)
+        self.assertEqual(len(pwds), 3)
+        self.assertTrue(all(len(p) == 12 for p in pwds))
+
+    def test_generate_multiple_passwords_invalid_count(self):
+        with self.assertRaises(ValueError):
+            generate_passwords(count=0)
 
 
 if __name__ == "__main__":
