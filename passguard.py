@@ -111,6 +111,18 @@ def generate_password(length: int = 16, use_symbols: bool = True) -> str:
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
+def generate_passwords(
+    count: int = 1, length: int = 16, use_symbols: bool = True
+) -> list[str]:
+    """Membuat beberapa password acak sekaligus."""
+    if count < 1:
+        raise ValueError("Jumlah password minimal 1.")
+    return [
+        generate_password(length=length, use_symbols=use_symbols)
+        for _ in range(count)
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="PassGuard CLI - Password Entropy Analyzer & Generator"
@@ -123,6 +135,9 @@ def main() -> None:
     gen_parser = subparsers.add_parser("generate", help="Buat password acak baru")
     gen_parser.add_argument(
         "-l", "--length", type=int, default=16, help="Panjang password (default: 16)"
+    )
+    gen_parser.add_argument(
+        "-c", "--count", type=int, default=1, help="Jumlah password yang dibuat (default: 1)"
     )
     gen_parser.add_argument(
         "--no-symbols",
@@ -142,10 +157,19 @@ def main() -> None:
         if is_common_password(args.password):
             print("Warning    : Commonly leaked password! Avoid using this.")
     elif args.command == "generate":
-        pwd = generate_password(args.length, use_symbols=not args.no_symbols)
-        entropy, rating = calculate_entropy(pwd)
-        print(f"Generated : {pwd}")
-        print(f"Strength  : {rating} ({entropy} bits)")
+        passwords = generate_passwords(
+            count=args.count,
+            length=args.length,
+            use_symbols=not args.no_symbols,
+        )
+        if len(passwords) == 1:
+            entropy, rating = calculate_entropy(passwords[0])
+            print(f"Generated : {passwords[0]}")
+            print(f"Strength  : {rating} ({entropy} bits)")
+        else:
+            for idx, pwd in enumerate(passwords, start=1):
+                entropy, rating = calculate_entropy(pwd)
+                print(f"{idx}. {pwd} ({rating}, {entropy} bits)")
 
 
 if __name__ == "__main__":
