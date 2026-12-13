@@ -69,6 +69,27 @@ def calculate_entropy(password: str) -> tuple[float, str]:
     return entropy, rating
 
 
+def get_password_feedback(password: str) -> list[str]:
+    """Memberikan daftar saran perbaikan berdasarkan kelemahan struktur password."""
+    suggestions: list[str] = []
+    if len(password) < 12:
+        suggestions.append("Increase length to at least 12 characters.")
+    if not any(c.islower() for c in password):
+        suggestions.append("Add lowercase letters (a-z).")
+    if not any(c.isupper() for c in password):
+        suggestions.append("Add uppercase letters (A-Z).")
+    if not any(c.isdigit() for c in password):
+        suggestions.append("Add numbers (0-9).")
+    if not any(not c.isalnum() for c in password):
+        suggestions.append("Add special symbols (!@#$%^&*).")
+    if any(
+        password[i] == password[i + 1] == password[i + 2]
+        for i in range(len(password) - 2)
+    ):
+        suggestions.append("Avoid repeating the same character 3+ times in a row.")
+    return suggestions
+
+
 def estimate_crack_time(entropy: float) -> str:
     """Memperkirakan waktu brute-force pada kecepatan 10^10 tebakan/detik."""
     if entropy <= 0:
@@ -137,7 +158,11 @@ def main() -> None:
         "-l", "--length", type=int, default=16, help="Panjang password (default: 16)"
     )
     gen_parser.add_argument(
-        "-c", "--count", type=int, default=1, help="Jumlah password yang dibuat (default: 1)"
+        "-c",
+        "--count",
+        type=int,
+        default=1,
+        help="Jumlah password yang dibuat (default: 1)",
     )
     gen_parser.add_argument(
         "--no-symbols",
@@ -156,6 +181,11 @@ def main() -> None:
         print(f"Crack Time : {crack_time}")
         if is_common_password(args.password):
             print("Warning    : Commonly leaked password! Avoid using this.")
+        suggestions = get_password_feedback(args.password)
+        if suggestions:
+            print("Suggestions:")
+            for item in suggestions:
+                print(f"  - {item}")
     elif args.command == "generate":
         passwords = generate_passwords(
             count=args.count,
