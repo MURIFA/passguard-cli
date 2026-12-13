@@ -28,6 +28,17 @@ COMMON_PASSWORDS = frozenset(
     }
 )
 
+WORD_LIST = (
+    "amber", "anchor", "apple", "arctic", "arrow", "atlas", "autumn", "badge",
+    "bamboo", "beacon", "breeze", "bridge", "bronze", "cactus", "canyon", "castle",
+    "cedar", "cipher", "cloud", "cobalt", "comet", "compass", "coral", "cosmos",
+    "crystal", "dawn", "delta", "desert", "dolphin", "echo", "ember", "emerald",
+    "falcon", "fjord", "forest", "fossil", "galaxy", "glacier", "granite", "harbor",
+    "horizon", "island", "ivory", "jasper", "jungle", "kernel", "lantern", "lagoon",
+    "marble", "meadow", "meteor", "mirage", "monsoon", "nebula", "nectar", "oasis",
+    "obsidian", "orbit", "orchid", "pebble", "phoenix", "prism", "quartz", "summit",
+)
+
 
 def is_common_password(password: str) -> bool:
     """Memeriksa apakah password termasuk dalam daftar password umum yang mudah ditebak."""
@@ -144,6 +155,14 @@ def generate_passwords(
     ]
 
 
+def generate_passphrase(words: int = 4, separator: str = "-") -> str:
+    """Membuat passphrase acak yang mudah diingat dari daftar kata."""
+    if words < 3:
+        raise ValueError("Jumlah kata passphrase minimal 3.")
+    chosen = [secrets.choice(WORD_LIST) for _ in range(words)]
+    return separator.join(chosen)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="PassGuard CLI - Password Entropy Analyzer & Generator"
@@ -168,6 +187,20 @@ def main() -> None:
         "--no-symbols",
         action="store_true",
         help="Buat password alfanumerik tanpa karakter simbol",
+    )
+
+    phrase_parser = subparsers.add_parser(
+        "passphrase", help="Buat passphrase acak dari kombinasi kata"
+    )
+    phrase_parser.add_argument(
+        "-w", "--words", type=int, default=4, help="Jumlah kata (default: 4)"
+    )
+    phrase_parser.add_argument(
+        "-s",
+        "--separator",
+        type=str,
+        default="-",
+        help="Pemisah antar kata (default: -)",
     )
 
     args = parser.parse_args()
@@ -200,6 +233,13 @@ def main() -> None:
             for idx, pwd in enumerate(passwords, start=1):
                 entropy, rating = calculate_entropy(pwd)
                 print(f"{idx}. {pwd} ({rating}, {entropy} bits)")
+    elif args.command == "passphrase":
+        phrase = generate_passphrase(words=args.words, separator=args.separator)
+        entropy = round(args.words * math.log2(len(WORD_LIST)), 2)
+        crack_time = estimate_crack_time(entropy)
+        print(f"Passphrase : {phrase}")
+        print(f"Entropy    : {entropy} bits ({args.words} words)")
+        print(f"Crack Time : {crack_time}")
 
 
 if __name__ == "__main__":
