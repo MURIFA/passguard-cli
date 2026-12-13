@@ -2,8 +2,10 @@ import unittest
 from passguard import (
     calculate_entropy,
     estimate_crack_time,
+    generate_passphrase,
     generate_password,
     generate_passwords,
+    get_password_feedback,
     is_common_password,
 )
 
@@ -22,6 +24,18 @@ class TestPassGuard(unittest.TestCase):
     def test_common_password_detection(self):
         self.assertTrue(is_common_password("Password123"))
         self.assertFalse(is_common_password("Tr0ub4dor&3#xYz9"))
+
+    def test_password_feedback_weak_and_repeated(self):
+        feedback = get_password_feedback("aaa111")
+        self.assertIn("Increase length to at least 12 characters.", feedback)
+        self.assertIn("Add uppercase letters (A-Z).", feedback)
+        self.assertIn("Add special symbols (!@#$%^&*).", feedback)
+        self.assertIn(
+            "Avoid repeating the same character 3+ times in a row.", feedback
+        )
+
+    def test_password_feedback_strong_clean(self):
+        self.assertEqual(get_password_feedback("Tr0ub4dor&3#xYz9"), [])
 
     def test_estimate_crack_time_instant(self):
         self.assertEqual(estimate_crack_time(20.0), "Instant (< 1 second)")
@@ -50,6 +64,15 @@ class TestPassGuard(unittest.TestCase):
     def test_generate_multiple_passwords_invalid_count(self):
         with self.assertRaises(ValueError):
             generate_passwords(count=0)
+
+    def test_generate_passphrase_format(self):
+        phrase = generate_passphrase(words=5, separator="_")
+        parts = phrase.split("_")
+        self.assertEqual(len(parts), 5)
+
+    def test_generate_passphrase_min_words_error(self):
+        with self.assertRaises(ValueError):
+            generate_passphrase(words=2)
 
 
 if __name__ == "__main__":
