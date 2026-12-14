@@ -1,4 +1,5 @@
 import argparse
+import json
 import math
 import secrets
 import string
@@ -135,6 +136,19 @@ def estimate_crack_time(entropy: float) -> str:
     return f"{seconds / (year * 1_000_000_000):.1f} billion+ years"
 
 
+def analyze_password(password: str) -> dict[str, object]:
+    """Mengembalikan hasil analisis kekuatan password dalam struktur dictionary."""
+    entropy, rating = calculate_entropy(password)
+    return {
+        "length": len(password),
+        "entropy_bits": entropy,
+        "rating": rating,
+        "crack_time": estimate_crack_time(entropy),
+        "is_common": is_common_password(password),
+        "suggestions": get_password_feedback(password),
+    }
+
+
 def generate_password(
     length: int = 16, use_symbols: bool = True, exclude_ambiguous: bool = False
 ) -> str:
@@ -184,6 +198,9 @@ def main() -> None:
 
     check_parser = subparsers.add_parser("check", help="Analisis kekuatan password")
     check_parser.add_argument("password", type=str, help="Password yang akan dicek")
+    check_parser.add_argument(
+        "--json", action="store_true", help="Tampilkan output dalam format JSON"
+    )
 
     gen_parser = subparsers.add_parser("generate", help="Buat password acak baru")
     gen_parser.add_argument(
@@ -206,6 +223,9 @@ def main() -> None:
         action="store_true",
         help="Hindari karakter yang mirip secara visual (0, O, 1, l, I)",
     )
+    gen_parser.add_argument(
+        "--json", action="store_true", help="Tampilkan output dalam format JSON"
+    )
 
     phrase_parser = subparsers.add_parser(
         "passphrase", help="Buat passphrase acak dari kombinasi kata"
@@ -220,20 +240,25 @@ def main() -> None:
         default="-",
         help="Pemisah antar kata (default: -)",
     )
+    phrase_parser.add_argument(
+        "--json", action="store_true", help="Tampilkan output dalam format JSON"
+    )
 
     args = parser.parse_args()
 
     if args.command == "check":
-        entropy, rating = calculate_entropy(args.password)
-        crack_time = estimate_crack_time(entropy)
-        print(f"Length     : {len(args.password)} chars")
-        print(f"Entropy    : {entropy} bits")
-        print(f"Rating     : {rating}")
-        print(f"Crack Time : {crack_time}")
-        if is_common_password(args.password):
+        report = analyze_password(args.password)
+        if args.json:
+            print(json.dumps(report, indent=2))
+            return
+        print(f"Length     : {report['length']} chars")
+        print(f"Entropy    : {report['entropy_bits']} bits")
+        print(f"Rating     : {report['rating']}")
+        print(f"Crack Time : {report['crack_time']}")
+        if report["is_common"]:
             print("Warning    : Commonly leaked password! Avoid using this.")
-        suggestions = get_password_feedback(args.password)
-        if suggestions:
+        suggestions = report["suggestions"]
+        if isinstance(suggestions, list) and suggestions:
             print("Suggestions:")
             for item in suggestions:
                 print(f"  - {item}")
@@ -244,6 +269,21 @@ def main() -> None:
             use_symbols=not args.no_symbols,
             exclude_ambiguous=args.exclude_ambiguous,
         )
+        if args.json:
+            items = []
+            for pwd in passwords:
+                entropy, rating = calculate_entropy(pwd)
+                items.append(
+                    {
+                        "password": pwd,
+                        "length": len(pwd),
+                        "entropy_bits": entropy,
+                        "rating": rating,
+                    }
+                )
+            payload = items[0] if len(items) == 1 else {"passwords": items}
+            print(json.dumps(payload, indent=2))
+            return
         if len(passwords) == 1:
             entropy, rating = calculate_entropy(passwords[0])
             print(f"Generated : {passwords[0]}")
@@ -256,6 +296,20 @@ def main() -> None:
         phrase = generate_passphrase(words=args.words, separator=args.separator)
         entropy = round(args.words * math.log2(len(WORD_LIST)), 2)
         crack_time = estimate_crack_time(entropy)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "passphrase": phrase,
+                        "words": args.words,
+                        "separator": args.separator,
+                        "entropy_bits": entropy,
+                        "crack_time": crack_time,
+                    },
+                    indent=2,
+                )
+            )
+            return
         print(f"Passphrase : {phrase}")
         print(f"Entropy    : {entropy} bits ({args.words} words)")
         print(f"Crack Time : {crack_time}")
