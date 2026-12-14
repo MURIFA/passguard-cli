@@ -4,8 +4,9 @@ Command-line utility ringan berbasis Python (*zero external dependencies*) untuk
 
 ## Fitur
 - **Entropy, Leak Warning & Improvement Suggestions (`check`)**: Menghitung kekuatan password dalam satuan *bits* (`E = L * log2(N)`), memperkirakan waktu *brute-force* pada kecepatan $10^{10}$ tebakan/detik, mendeteksi kata sandi umum, dan memberi saran penguatan password.
-- **Secure Batch Generator (`generate`)**: Membuat satu atau banyak password acak sekaligus (`--count`) menggunakan modul `secrets` (CSPRNG) dengan opsi mode alfanumerik (`--no-symbols`).
+- **Secure Batch Generator (`generate`)**: Membuat satu atau banyak password acak sekaligus (`--count`) menggunakan modul `secrets` (CSPRNG) dengan opsi mode alfanumerik (`--no-symbols`) dan penyaring karakter mirip (`--exclude-ambiguous`).
 - **Passphrase Generator (`passphrase`)**: Menghasilkan kombinasi kata acak yang mudah diingat dengan pemisah (`--separator`) dan jumlah kata (`--words`) yang dapat disesuaikan.
+- **JSON Output (`--json`)**: Tersedia pada seluruh subcommand untuk mempermudah integrasi dengan otomasi atau skrip eksternal.
 
 ## Cara Penggunaan
 
