@@ -39,6 +39,8 @@ WORD_LIST = (
     "obsidian", "orbit", "orchid", "pebble", "phoenix", "prism", "quartz", "summit",
 )
 
+AMBIGUOUS_CHARS = frozenset("0O1lI")
+
 
 def is_common_password(password: str) -> bool:
     """Memeriksa apakah password termasuk dalam daftar password umum yang mudah ditebak."""
@@ -133,24 +135,35 @@ def estimate_crack_time(entropy: float) -> str:
     return f"{seconds / (year * 1_000_000_000):.1f} billion+ years"
 
 
-def generate_password(length: int = 16, use_symbols: bool = True) -> str:
+def generate_password(
+    length: int = 16, use_symbols: bool = True, exclude_ambiguous: bool = False
+) -> str:
     """Membuat password acak aman menggunakan modul secrets."""
     if length < 8:
         raise ValueError("Panjang password minimal 8 karakter.")
     alphabet = string.ascii_letters + string.digits
     if use_symbols:
         alphabet += "!@#$%^&*()-_=+"
+    if exclude_ambiguous:
+        alphabet = "".join(c for c in alphabet if c not in AMBIGUOUS_CHARS)
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 def generate_passwords(
-    count: int = 1, length: int = 16, use_symbols: bool = True
+    count: int = 1,
+    length: int = 16,
+    use_symbols: bool = True,
+    exclude_ambiguous: bool = False,
 ) -> list[str]:
     """Membuat beberapa password acak sekaligus."""
     if count < 1:
         raise ValueError("Jumlah password minimal 1.")
     return [
-        generate_password(length=length, use_symbols=use_symbols)
+        generate_password(
+            length=length,
+            use_symbols=use_symbols,
+            exclude_ambiguous=exclude_ambiguous,
+        )
         for _ in range(count)
     ]
 
@@ -188,6 +201,11 @@ def main() -> None:
         action="store_true",
         help="Buat password alfanumerik tanpa karakter simbol",
     )
+    gen_parser.add_argument(
+        "--exclude-ambiguous",
+        action="store_true",
+        help="Hindari karakter yang mirip secara visual (0, O, 1, l, I)",
+    )
 
     phrase_parser = subparsers.add_parser(
         "passphrase", help="Buat passphrase acak dari kombinasi kata"
@@ -224,6 +242,7 @@ def main() -> None:
             count=args.count,
             length=args.length,
             use_symbols=not args.no_symbols,
+            exclude_ambiguous=args.exclude_ambiguous,
         )
         if len(passwords) == 1:
             entropy, rating = calculate_entropy(passwords[0])
