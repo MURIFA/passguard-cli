@@ -1,5 +1,7 @@
 import unittest
 from passguard import (
+    AMBIGUOUS_CHARS,
+    analyze_password,
     calculate_entropy,
     estimate_crack_time,
     generate_passphrase,
@@ -37,6 +39,14 @@ class TestPassGuard(unittest.TestCase):
     def test_password_feedback_strong_clean(self):
         self.assertEqual(get_password_feedback("Tr0ub4dor&3#xYz9"), [])
 
+    def test_analyze_password_dict_structure(self):
+        report = analyze_password("password")
+        self.assertEqual(report["length"], 8)
+        self.assertTrue(report["is_common"])
+        self.assertIn("entropy_bits", report)
+        self.assertIn("crack_time", report)
+        self.assertIsInstance(report["suggestions"], list)
+
     def test_estimate_crack_time_instant(self):
         self.assertEqual(estimate_crack_time(20.0), "Instant (< 1 second)")
 
@@ -52,6 +62,10 @@ class TestPassGuard(unittest.TestCase):
         self.assertEqual(len(pwd), 24)
         self.assertTrue(pwd.isalnum())
 
+    def test_generate_password_exclude_ambiguous(self):
+        pwd = generate_password(120, exclude_ambiguous=True)
+        self.assertFalse(any(c in AMBIGUOUS_CHARS for c in pwd))
+
     def test_generate_password_min_length_error(self):
         with self.assertRaises(ValueError):
             generate_password(4)
@@ -60,6 +74,11 @@ class TestPassGuard(unittest.TestCase):
         pwds = generate_passwords(count=3, length=12)
         self.assertEqual(len(pwds), 3)
         self.assertTrue(all(len(p) == 12 for p in pwds))
+
+    def test_generate_multiple_passwords_exclude_ambiguous(self):
+        pwds = generate_passwords(count=5, length=32, exclude_ambiguous=True)
+        for pwd in pwds:
+            self.assertFalse(any(c in AMBIGUOUS_CHARS for c in pwd))
 
     def test_generate_multiple_passwords_invalid_count(self):
         with self.assertRaises(ValueError):
