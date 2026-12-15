@@ -1,7 +1,13 @@
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from passguard import (
     AMBIGUOUS_CHARS,
+    __version__,
     analyze_password,
+    audit_password_file,
     calculate_entropy,
     estimate_crack_time,
     generate_passphrase,
@@ -9,6 +15,7 @@ from passguard import (
     generate_passwords,
     get_password_feedback,
     is_common_password,
+    write_output_file,
 )
 
 
@@ -46,6 +53,28 @@ class TestPassGuard(unittest.TestCase):
         self.assertIn("entropy_bits", report)
         self.assertIn("crack_time", report)
         self.assertIsInstance(report["suggestions"], list)
+
+    def test_audit_password_file(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sample_file = Path(tmp_dir) / "passwords.txt"
+            sample_file.write_text(
+                "123456\n\nTr0ub4dor&3#xYz9\n", encoding="utf-8"
+            )
+            audit = audit_password_file(sample_file)
+            self.assertEqual(audit["total"], 2)
+            self.assertEqual(audit["common_count"], 1)
+            self.assertEqual(audit["weak_or_moderate"], 1)
+
+    def test_audit_password_file_not_found(self):
+        with self.assertRaises(FileNotFoundError):
+            audit_password_file("nonexistent_passwords_file.txt")
+
+    def test_write_output_file(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target = Path(tmp_dir) / "nested" / "output.txt"
+            saved = write_output_file(target, "MySecurePass#2026")
+            self.assertTrue(saved.is_file())
+            self.assertEqual(saved.read_text(encoding="utf-8"), "MySecurePass#2026\n")
 
     def test_estimate_crack_time_instant(self):
         self.assertEqual(estimate_crack_time(20.0), "Instant (< 1 second)")
@@ -92,6 +121,16 @@ class TestPassGuard(unittest.TestCase):
     def test_generate_passphrase_min_words_error(self):
         with self.assertRaises(ValueError):
             generate_passphrase(words=2)
+
+    def test_cli_version_flag(self):
+        script_path = Path(__file__).with_name("passguard.py")
+        result = subprocess.run(
+            [sys.executable, str(script_path), "--version"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn(__version__, result.stdout)
 
 
 if __name__ == "__main__":
