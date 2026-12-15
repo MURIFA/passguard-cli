@@ -1,8 +1,11 @@
 import argparse
 import json
 import math
+from pathlib import Path
 import secrets
 import string
+
+__version__ = "1.0.0"
 
 COMMON_PASSWORDS = frozenset(
     {
@@ -149,6 +152,38 @@ def analyze_password(password: str) -> dict[str, object]:
     }
 
 
+def audit_password_file(file_path: str | Path) -> dict[str, object]:
+    """Mengaudit daftar password dari file teks (satu password per baris)."""
+    path = Path(file_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"File tidak ditemukan: {file_path}")
+
+    lines = [
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    entries: list[dict[str, object]] = []
+    weak_or_moderate = 0
+    common_count = 0
+
+    for pwd in lines:
+        report = analyze_password(pwd)
+        if report["rating"] != "Strong":
+            weak_or_moderate += 1
+        if report["is_common"]:
+            common_count += 1
+        entries.append({"password": pwd, **report})
+
+    return {
+        "file": str(path),
+        "total": len(entries),
+        "weak_or_moderate": weak_or_moderate,
+        "common_count": common_count,
+        "results": entries,
+    }
+
+
 def generate_password(
     length: int = 16, use_symbols: bool = True, exclude_ambiguous: bool = False
 ) -> str:
@@ -194,10 +229,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="PassGuard CLI - Password Entropy Analyzer & Generator"
     )
+    parser.add_argument(
+        "-v",
+        "--version",
+        action="version",
+        version=f"passguard-cli {__version__}",
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     check_parser = subparsers.add_parser("check", help="Analisis kekuatan password")
-    check_parser.add_argument("password", type=str, help="Password yang akan dicek")
+    check_parser.add_argument(
+        "password", nargs="?", type=str, help="Password yang akan dicek"
+    )
+    check_parser.add_argument(
+        "-f",
+        "--file",
+        type=str,
+        help="Audit daftar password dari file teks (satu per baris)",
+    )
     check_parser.add_argument(
         "--json", action="store_true", help="Tampilkan output dalam format JSON"
     )
@@ -247,6 +296,30 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "check":
+        if not args.password and not args.file:
+            check_parser.error("Provide either a password or --file <path>.")
+        if args.file:
+            try:
+                audit = audit_password_file(args.file)
+            except FileNotFoundError as exc:
+                check_parser.error(str(exc))
+            if args.json:
+                print(json.dumps(audit, indent=2))
+                return
+            print(f"File Audited : {audit['file']}")
+            print(f"Total        : {audit['total']} passwords")
+            print(f"Weak/Mod     : {audit['weak_or_moderate']}")
+            print(f"Common/Leaked: {audit['common_count']}")
+            print("-" * 40)
+            results = audit["results"]
+            if isinstance(results, list):
+                for item in results:
+                    warn = " [COMMON!]" if item["is_common"] else ""
+                    print(
+                        f"{item['password']} -> {item['rating']} ({item['entropy_bits']} bits){warn}"
+                    )
+            return
+
         report = analyze_password(args.password)
         if args.json:
             print(json.dumps(report, indent=2))
