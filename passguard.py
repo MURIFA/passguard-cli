@@ -184,6 +184,14 @@ def audit_password_file(file_path: str | Path) -> dict[str, object]:
     }
 
 
+def write_output_file(output_path: str | Path, content: str) -> Path:
+    """Menyimpan hasil generate password atau passphrase ke file teks/JSON."""
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content + "\n", encoding="utf-8")
+    return path
+
+
 def generate_password(
     length: int = 16, use_symbols: bool = True, exclude_ambiguous: bool = False
 ) -> str:
@@ -273,6 +281,12 @@ def main() -> None:
         help="Hindari karakter yang mirip secara visual (0, O, 1, l, I)",
     )
     gen_parser.add_argument(
+        "-o",
+        "--output",
+        type=str,
+        help="Simpan hasil password ke file tujuan",
+    )
+    gen_parser.add_argument(
         "--json", action="store_true", help="Tampilkan output dalam format JSON"
     )
 
@@ -288,6 +302,12 @@ def main() -> None:
         type=str,
         default="-",
         help="Pemisah antar kata (default: -)",
+    )
+    phrase_parser.add_argument(
+        "-o",
+        "--output",
+        type=str,
+        help="Simpan hasil passphrase ke file tujuan",
     )
     phrase_parser.add_argument(
         "--json", action="store_true", help="Tampilkan output dalam format JSON"
@@ -342,19 +362,27 @@ def main() -> None:
             use_symbols=not args.no_symbols,
             exclude_ambiguous=args.exclude_ambiguous,
         )
+        items = []
+        for pwd in passwords:
+            entropy, rating = calculate_entropy(pwd)
+            items.append(
+                {
+                    "password": pwd,
+                    "length": len(pwd),
+                    "entropy_bits": entropy,
+                    "rating": rating,
+                }
+            )
+        payload = items[0] if len(items) == 1 else {"passwords": items}
+
+        if args.output:
+            file_content = (
+                json.dumps(payload, indent=2) if args.json else "\n".join(passwords)
+            )
+            saved_path = write_output_file(args.output, file_content)
+            print(f"Saved {len(passwords)} password(s) to {saved_path}")
+
         if args.json:
-            items = []
-            for pwd in passwords:
-                entropy, rating = calculate_entropy(pwd)
-                items.append(
-                    {
-                        "password": pwd,
-                        "length": len(pwd),
-                        "entropy_bits": entropy,
-                        "rating": rating,
-                    }
-                )
-            payload = items[0] if len(items) == 1 else {"passwords": items}
             print(json.dumps(payload, indent=2))
             return
         if len(passwords) == 1:
@@ -369,19 +397,23 @@ def main() -> None:
         phrase = generate_passphrase(words=args.words, separator=args.separator)
         entropy = round(args.words * math.log2(len(WORD_LIST)), 2)
         crack_time = estimate_crack_time(entropy)
-        if args.json:
-            print(
-                json.dumps(
-                    {
-                        "passphrase": phrase,
-                        "words": args.words,
-                        "separator": args.separator,
-                        "entropy_bits": entropy,
-                        "crack_time": crack_time,
-                    },
-                    indent=2,
-                )
+        phrase_payload = {
+            "passphrase": phrase,
+            "words": args.words,
+            "separator": args.separator,
+            "entropy_bits": entropy,
+            "crack_time": crack_time,
+        }
+
+        if args.output:
+            file_content = (
+                json.dumps(phrase_payload, indent=2) if args.json else phrase
             )
+            saved_path = write_output_file(args.output, file_content)
+            print(f"Saved passphrase to {saved_path}")
+
+        if args.json:
+            print(json.dumps(phrase_payload, indent=2))
             return
         print(f"Passphrase : {phrase}")
         print(f"Entropy    : {entropy} bits ({args.words} words)")
